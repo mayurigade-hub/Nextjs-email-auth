@@ -2,6 +2,7 @@ import { connectToDatabase } from "@/dbConfig/dbConfig";
 import { NextResponse, NextRequest } from "next/server";
 import bcrypt from "bcryptjs";
 import User from "@/models/userModel";
+import { sendEmail } from "@/helpers/mailer";
 
 export async function POST(request: NextRequest) {
     try {
@@ -17,6 +18,27 @@ export async function POST(request: NextRequest) {
         // Check if the user already exists
         const existingUser = await User.findOne({ email: normalizedEmail });
         if (existingUser) {
+            const passwordMatches = await bcrypt.compare(password, existingUser.password);
+            if (!existingUser.isVerified && passwordMatches) {
+                try {
+                    await sendEmail({
+                        email: normalizedEmail,
+                        emailType: "VERIFY",
+                        userId: existingUser._id.toString(),
+                        siteUrl: request.nextUrl.origin,
+                    });
+                    return NextResponse.json({
+                        message: "Verification email sent",
+                        success: true,
+                    });
+                } catch (error) {
+                    console.error("Verification email retry failed:", error);
+                    return NextResponse.json(
+                        { message: "Could not send the verification email. Check the Mailtrap SMTP settings and try again." },
+                        { status: 502 },
+                    );
+                }
+            }
             return NextResponse.json({ message: "User already exists" }, { status: 400 });
         }
 
@@ -33,14 +55,28 @@ export async function POST(request: NextRequest) {
 
         const savedUser = await newUser.save();
 
+        try {
+            await sendEmail({
+                email: normalizedEmail,
+                emailType: "VERIFY",
+                userId: savedUser._id.toString(),
+                siteUrl: request.nextUrl.origin,
+            });
+        } catch (error) {
+            console.error("Verification email failed:", error);
+            return NextResponse.json(
+                { message: "Could not send the verification email. Check the Mailtrap SMTP settings and try again." },
+                { status: 502 },
+            );
+        }
+
         return NextResponse.json({ 
             message: "User created successfully",
             success: true,
-            savedUser
         });
 
     } catch (error) {
-        console.error(error);
-        return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
+        console.error("Signup failed:", error);
+        return NextResponse.json({ message: "Unable to create the account right now" }, { status: 500 });
     }
 }

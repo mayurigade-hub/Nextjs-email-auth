@@ -1,43 +1,35 @@
 "use client";
 import Link from "next/link";
 import React from "react";
-import { useRouter } from "next/navigation";
 import axios from "axios";
-import { useEffect } from "react";
 
 export default function Signup() {
-    const router = useRouter();
     const [user, setUser] = React.useState({
         username: "",
         email: "",
         password: "",
     });
 
-    const[ buttonDisabled, setButtonDisabled] = React.useState(false);
     const [loading, setLoading] = React.useState(false);
+    const [message, setMessage] = React.useState("");
+    const buttonDisabled = !user.username.trim() || !user.email.trim() || !user.password;
 
     const onSignup = async () => {   
         try {
             setLoading(true);
+            setMessage("");
             const response = await axios.post("/api/users/signup", user);
-            console.log("Signup response:", response.data);
             if(response.data.success) {
-            router.push("/login");
-        }
+                setMessage("Verification email sent. Open your Mailtrap inbox and click the link in the message.");
+            }
         } catch (error) {
-            console.error(error);
+            setMessage(axios.isAxiosError(error)
+                ? error.response?.data?.message ?? "Signup failed. Please try again."
+                : "Signup failed. Please try again.");
         } finally {
             setLoading(false);
         }
     }
-
-    useEffect(() => {
-    if (user.username.length > 0 && user.email.length > 0 && user.password.length > 0) {
-        setButtonDisabled(false);
-        } else {
-        setButtonDisabled(true);
-        }
-    }, [user]);
 
     return (
         <div className="flex flex-col items-center justify-center min-h-screen py-2">
@@ -60,7 +52,8 @@ export default function Signup() {
                 value={user.password}
                 onChange={(e) => setUser({ ...user, password: e.target.value })}
             />
-            <button className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded" onClick={onSignup}>{ buttonDisabled ? "No Signup" : "Signup" }</button>
+            <button className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded disabled:opacity-50" onClick={onSignup} disabled={buttonDisabled || loading}>{loading ? "Signing up..." : "Signup"}</button>
+            {message && <p role="status" className="mt-3 max-w-sm text-center">{message}</p>}
             <Link href="/login">Already have an account? Login</Link>
         </div>
     )

@@ -29,6 +29,13 @@ export async function POST(request: NextRequest) {
             );
         }
 
+        if (!existingUser.isVerified) {
+            return NextResponse.json(
+                { message: "Please verify your email before logging in." },
+                { status: 403 },
+            );
+        }
+
         const jwtSecret = process.env.JWT_SECRET;
         if (!jwtSecret) {
             throw new Error("JWT_SECRET is not configured");

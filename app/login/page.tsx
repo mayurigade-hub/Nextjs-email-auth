@@ -3,7 +3,6 @@ import Link from "next/link";
 import React from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
-import { useEffect } from "react";
 
 export default function Login() {
     const router = useRouter();
@@ -12,32 +11,27 @@ export default function Login() {
         password: "",
     });
 
-    const [buttonDisabled, setButtonDisabled] = React.useState(false);
     const [loading, setLoading] = React.useState(false);
+    const [message, setMessage] = React.useState("");
+    const buttonDisabled = !user.email.trim() || !user.password;
 
     const onLogin = async () => { 
         try {
             setLoading(true);
+            setMessage("");
             const response = await axios.post("/api/users/login", user);
-            console.log("Login response:", response.data);
             if(response.data.success) {
-            router.push("/profile");
-        }
+                router.push("/profile");
+            }
         } catch (error) {
-            console.error(error);
+            setMessage(axios.isAxiosError(error)
+                ? error.response?.data?.message ?? "Login failed. Please try again."
+                : "Login failed. Please try again.");
         } finally {
             setLoading(false);
         }
     };
 
-
-    useEffect(() => {
-    if (user.email.length > 0 && user.password.length > 0) {
-        setButtonDisabled(false);
-        } else {
-        setButtonDisabled(true);
-        }
-    }, [user]);
 
     return (
         <div className="flex flex-col items-center justify-center min-h-screen py-2">
@@ -54,8 +48,9 @@ export default function Login() {
                 value={user.password}
                 onChange={(e) => setUser({ ...user, password: e.target.value })}
             />
-            <button className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded" onClick={onLogin}> { buttonDisabled ? "Disabled" : "Login" }</button>
-            <Link href="/signup">Don't have an account? Signup</Link>
+            <button className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded disabled:opacity-50" onClick={onLogin} disabled={buttonDisabled || loading}>{loading ? "Logging in..." : "Login"}</button>
+            {message && <p role="status" className="mt-3 max-w-sm text-center">{message}</p>}
+            <Link href="/signup">Don&apos;t have an account? Signup</Link>
         </div>
     )
 }
